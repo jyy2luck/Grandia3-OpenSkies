@@ -1,6 +1,6 @@
 """Generate recompiled C code for all Grandia III EE code modules.
 
-Usage: python gen_all.py <disc_dir> <out_dir>
+Usage: python gen_all.py <disc_dir> <out_dir> [<jp_zh_disc2_dir>]
 """
 import hashlib
 import json
@@ -15,9 +15,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(HERE, '..', 'config', 'ee_config.json')
 
 
-def load_config():
-    if os.path.exists(CONFIG):
-        with open(CONFIG) as f:
+def load_config(path):
+    if os.path.exists(path):
+        with open(path) as f:
             return json.load(f)
     return {}
 
@@ -54,16 +54,24 @@ def find_sublayers(disc):
 def main():
     disc = sys.argv[1]
     out = sys.argv[2]
-    cfg = load_config()
+    disc2 = sys.argv[3] if len(sys.argv) > 3 else None
+    cfg = load_config(os.path.join(HERE, '..', 'config', 'ee_jp_zh.json') if disc2 else CONFIG)
     os.makedirs(out, exist_ok=True)
 
     mods = []
     sources = {}
-    main_mod = load_main_elf(os.path.join(disc, 'SLUS_213.34'), 0x1E6000)
+    main_mod = load_main_elf(os.path.join(disc, 'SLPM_659.76' if disc2 else 'SLUS_213.34'), 0x1E6000)
     mods.append(('main', 'ee', main_mod))
     # static initializer code placed after the data section (.init island)
     isl = main_mod.data[0x1F6C80 - main_mod.base:0x1F6CD4 - main_mod.base]
     mods.append(('main_init', 'eei', Module('main_init', 0x1F6C80, isl, 0x1F6CD4)))
+    if disc2:
+        for number, (directory, filename) in enumerate(((disc, 'SLPM_659.76'), (disc2, 'SLPM_659.77')), 1):
+            with open(os.path.join(directory, filename), 'rb') as f:
+                f.seek(0xE7B10)
+                image = f.read(0x17F0)
+            name = f'main_payload{number}'
+            mods.append((name, f'payload{number}', Module(name, 0x1E7A10, image, 0x1E90B0)))
     for name, fn in (('field', 'FIELD.BIN'), ('battle', 'BATTLE.BIN'), ('flight', 'FLIGHT.BIN')):
         m = load_overlay(os.path.join(disc, fn), name)
         mods.append((name, name, m))

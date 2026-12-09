@@ -275,6 +275,15 @@ bool ui_german() { return config().language == "de"; }
 
 const wchar_t* tr(const wchar_t* de) {
     if (!de || ui_german()) return de;
+#ifdef GR3_JP_ZH
+    if (config().language == "zh") {
+        static const std::unordered_map<std::wstring, const wchar_t*> chinese = {
+#include "i18n_zh.inc"
+        };
+        auto it = chinese.find(de);
+        if (it != chinese.end()) return it->second;
+    }
+#endif
     static const std::unordered_map<std::wstring, const wchar_t*> map = [] {
         std::unordered_map<std::wstring, const wchar_t*> m;
         for (auto& t : TEXTS) m[t[0]] = t[1];
@@ -288,6 +297,9 @@ std::wstring tr(const std::wstring& de) { return tr(de.c_str()); }
 
 // "en" and every lang\<code>.tsv (a two-letter code) next to the executable
 std::vector<std::string> languages() {
+#ifdef GR3_JP_ZH
+    return {"zh", "en"};
+#else
     std::vector<std::string> v{"en"};
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA((exe_dir() + "\\lang\\*.tsv").c_str(), &fd);
@@ -303,9 +315,11 @@ std::vector<std::string> languages() {
         FindClose(h);
     }
     return v;
+#endif
 }
 
 std::wstring language_name(const std::string& code) {
+    if (code == "zh") return L"简体中文";
     if (code == "en") return L"English";
     if (code == "de") return L"Deutsch";
     if (code == "fr") return L"Français";

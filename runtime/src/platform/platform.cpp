@@ -123,7 +123,11 @@ static std::string choose_image(const wchar_t* title);
 
 std::string choose_disc_image(int disc) {
     wchar_t title[160];
+#ifdef GR3_JP_ZH
+    swprintf(title, 160, L"格兰蒂亚 III 日版汉化：选择第 %d 张光盘镜像", disc);
+#else
     swprintf(title, 160, tr(L"Grandia III (USA) Disc %d: Abbild deiner Disc wählen (ISO)"), disc);
+#endif
     return choose_image(title);
 }
 
@@ -149,7 +153,11 @@ static std::string choose_image(const wchar_t* title) {
 void message(const wchar_t* text) { MessageBoxW(nullptr, text, L"Grandia III", MB_OK | MB_ICONINFORMATION); }
 
 bool big_text_active() {
+#ifdef GR3_JP_ZH
+    return false;
+#else
     return g_cfg.widescreen_hack && (g_cfg.big_text == 1 || (g_cfg.big_text < 0 && is_steam_deck()));
+#endif
 }
 
 float camera_boost() { int v = g_cfg.cam_speed < 100 ? 100 : (g_cfg.cam_speed > 300 ? 300 : g_cfg.cam_speed); return v / 100.0f; }  // PC: setting "camera turn speed"

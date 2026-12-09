@@ -1,0 +1,35 @@
+{
+  "hle": {
+    "0x00112C58": "hle_ret0",
+    "0x00113230": "hle_ret0",
+    "0x00112E78": "hle_ret0",
+    "0x001123A8": "hle_ret0"
+  },
+  "hooks": {
+    "0x0013B450": "hook_projection",
+    "0x001AD3D0": "hook_frame_rate_float",
+    "0x001AD380": "hook_set_frame_rate",
+    "0x001DA6A0": "hook_msg_open",
+    "0x001D5E20": "hook_msg_frame",
+    "0x0010C480": "hook_printf_a",
+    "0x00120F80": "hook_printf_b",
+    "0x0012E050": "hook_mpeg_error",
+    "0x00145440": "hook_wait_vsync"
+  },
+  "module_hooks": {
+    "field": {
+      "0x002A8160": "hook_field_cinema"
+    }
+  },
+  "idle_loops": {
+    "0x00145858": {"module": "main"}
+  },
+  "extra_entries": {
+    "main": ["1ce7b0", "1ce958"],
+    "battle": ["2f6180"],
+    "main_payload1": ["1e7a10", "1e7c04", "1e7dc8", "1e7f30", "1e8034", "1e8084",
+                      "1e8c00", "1e8c4c", "1e8c78", "1e8ca0", "1e8cbc", "1e8ce8",
+                      "1e8d70", "1e8dc8", "1e8e40", "1e9070"],
+    "main_payload2": ["1e7ef4", "1e7ff8", "1e8048", "1e8c1c", "1e8c68", "1e8c94", "1e8d14", "1e8d70"]
+  }
+}

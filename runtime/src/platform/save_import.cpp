@@ -370,12 +370,20 @@ bool import_ps2_save(const std::wstring& path, std::wstring& msg, HWND__* owner)
     bool other_region = false;
     for (const Save& s : saves) {
         log_write(LOG_MAIN, "save import:   %s (%d files)", s.dir.c_str(), (int)s.files.size());
+#ifdef GR3_JP_ZH
+        if (s.dir == "BISLPM-65976Grandia3") us = &s;
+#else
         if (s.dir.rfind("BASLUS-21334", 0) == 0) us = &s;
+#endif
         else if (s.dir.find("Grandia3") != std::string::npos || s.dir.find("GRANDIA") != std::string::npos) other_region = true;
     }
     if (!us) {
+#ifdef GR3_JP_ZH
+        msg = other_region ? L"这个存档属于其他地区版本。" : L"没有找到日版《格兰蒂亚 III》（SLPM-65976）的存档。";
+#else
         msg = other_region ? L"Gefunden wurde nur ein Spielstand einer anderen Fassung (nicht USA); der passt nicht zu diesem Port."
                            : L"In der Datei ist kein Spielstand von Grandia III (USA, SLUS-21334).";
+#endif
         return false;
     }
     std::string root = memcard_root();

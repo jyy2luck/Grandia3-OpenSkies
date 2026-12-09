@@ -60,7 +60,11 @@ struct Config {
     bool integer_scaling = false;
     int frame_limit = 1;     // 1 = 60 Hz pacing, 0 = unlimited (fast forward)
     bool gs_thread = true;
+#ifdef GR3_JP_ZH
+    std::string language = "zh";
+#else
     std::string language = "en";  // game text and interface: "en" (original English text) or a lang\<code>.tsv
+#endif
     int big_text = -1;       // larger conversation windows (widescreen): -1 = automatic (on with a Steam Deck), 0 = off, 1 = on
     float text_scale = 1.25f;  // their size factor (1.0 .. 1.6)   // VIF1/VU1/GS front end on a thread of their own (gspipe.h)
     // audio

@@ -13,8 +13,12 @@ extern "C" void ee_0010C480(EEContext* c);
 extern "C" void ee_00120F80(EEContext* c);
 extern "C" void ee_0012E050(EEContext* c);
 extern "C" void ipu_trace_note(const char* s);
+#ifdef GR3_JP_ZH
+extern "C" void field_002A8160(EEContext* c);
+#else
 extern "C" void field_002A8400(EEContext* c);
 extern "C" void field_002615F0(EEContext* c);
+#endif
 extern "C" int g_ee_patch[8];
 
 namespace {
@@ -82,7 +86,11 @@ int g_cinema = 0;
 extern "C" void hook_field_cinema(EEContext* c) {
     int lb = g_ee_patch[1];
     g_ee_patch[1] = 0;
+#ifdef GR3_JP_ZH
+    field_002A8160(c);
+#else
     field_002A8400(c);
+#endif
     g_ee_patch[1] = lb;
     int v = mem::rd32(0x218C88) != 0;
     if (v != g_cinema) log_write(LOG_KERNEL, "cinema camera %d", v);
@@ -97,7 +105,11 @@ extern "C" void hook_field_cinema(EEContext* c) {
 extern "C" void ee_0013B450(EEContext* c);
 extern "C" void hook_projection(EEContext* c) {
     const platform::Config& cfg = platform::config();
+#ifdef GR3_JP_ZH
+    if (cfg.widescreen_hack) {
+#else
     if (cfg.widescreen_hack && cfg.aspect == 4) {
+#endif
         const float half_rad = 3.14159265f / 360.0f;  // degrees of the full angle -> radians of the half
         float r = platform::view_aspect() * 0.75f;
         c->fpr[12].f = atanf(tanf(c->fpr[12].f * half_rad) * r) / half_rad;
@@ -120,6 +132,7 @@ extern "C" int game_flag(int n) {
 // "flag 422 (Scene Skip on) and not flag 445 (this scene may not be skipped)"; then SELECT skips
 // the current scene in the field and any movie. With the port option the setting counts as on,
 // without writing it to the save (a new game copies the real setting: caller 0x264EB0).
+#ifndef GR3_JP_ZH
 extern "C" void hook_scene_skip_enabled(EEContext* c) {
     if (platform::config().cutscene_skip && c->r[31].uw[0] != 0x00264EC8u) {
         c->r[2].ud[0] = game_flag(445) ? 0 : 1;
@@ -127,3 +140,4 @@ extern "C" void hook_scene_skip_enabled(EEContext* c) {
     }
     field_002615F0(c);
 }
+#endif

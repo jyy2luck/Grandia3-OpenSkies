@@ -1,5 +1,6 @@
 // Grandia III native port - entry point.
 #include "version.h"
+#include "game_disc.h"
 #ifdef _WIN32
 #include "platform/updater.h"
 #endif
@@ -92,6 +93,21 @@ static std::vector<u8> read_disc_file(const std::string& path) {
     return d;
 }
 
+static bool matches_disc(int disc) {
+    const char* boot = game_boot_path(disc) + 7;
+    u32 lsn = 0, size = 0;
+    if (!cdvd::find_file(boot, &lsn, &size)) return false;
+#ifdef GR3_JP_ZH
+    // The compiled modules and Chinese extension are specific to these boot executables.
+    if (size != 1012864) return false;
+    u64 hash = 0xcbf29ce484222325ull;
+    for (u8 byte : read_disc_file(boot)) hash = (hash ^ byte) * 0x100000001b3ull;
+    return hash == (disc == 2 ? 0x33e9f1c5bda2a034ull : 0xebf4986da5b4c3f4ull);
+#else
+    return true;
+#endif
+}
+
 static void load_overlay_images() {
     std::map<std::string, std::vector<u8>> files;
     for (const EEOverlaySource* s = g_ee_overlay_sources; s->name; s++) {
@@ -161,8 +177,8 @@ static DWORD WINAPI emu_thread(void*) {
     ipu::init();
     iop::init();
     load_overlay_images();
-    // boot executable named in SYSTEM.CNF (disc 2: SLUS_213.45, identical code)
-    std::string boot = "\\SLUS_213.34";
+    // boot executable named in SYSTEM.CNF
+    std::string boot = game_boot_path(platform::config().disc) + 7;
     {
         std::vector<u8> cnf = read_disc_file("\\SYSTEM.CNF");
         std::string t(cnf.begin(), cnf.end());
@@ -216,6 +232,11 @@ int main(int argc, char** argv) {
     std::string dir = exe_dir();
     platform::Config& cfg = platform::config();
     platform::load_config(dir + "\\grandia3.ini");
+#ifdef GR3_JP_ZH
+    cfg.cutscene_skip = false;
+    cfg.movie_skip = false;
+    cfg.remove_letterbox = false;
+#endif
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a == "--console") cfg.console = true;
@@ -341,9 +362,13 @@ int main(int argc, char** argv) {
     platform::init_console(cfg.console);
     g_logfile = fopen((dir + "\\grandia3.log").c_str(), "w");
     log_write(LOG_MAIN, "Steam Deck: %s", platform::steam_deck_info().c_str());
+#ifdef GR3_JP_ZH
+    log_write(LOG_MAIN, "Grandia III: Open Skies v%s (JP-ZH)", G3_VERSION);
+#else
     log_write(LOG_MAIN, "Grandia III: Open Skies v%s", G3_VERSION);
+#endif
     // a newer release on GitHub? (asks once at the first start; the update window may restart the game)
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GR3_JP_ZH)
     if (updater::run_at_start(argc, argv)) return 0;
 #endif
 
@@ -351,10 +376,12 @@ int main(int argc, char** argv) {
     // an unpacked disc (data\disc.idx next to the executable; disc 2: data\disc2.idx)
     bool disc_ok = false;
     std::string& iso_cfg = cfg.disc == 2 ? cfg.iso_path2 : cfg.iso_path;
+#ifndef GR3_JP_ZH
     {
         std::string idx = cfg.disc == 2 ? "disc2.idx" : "disc.idx";
         if (iso_cfg.empty() && file_exists(dir + "\\data\\" + idx)) disc_ok = cdvd::open_data_dir(dir + "\\data", idx);
     }
+#endif
     std::string iso = iso_cfg;
     if (!disc_ok && (iso.empty() || !file_exists_u8(iso))) {
         iso.clear();
@@ -366,16 +393,17 @@ int main(int argc, char** argv) {
     while (!disc_ok) {
         if (iso.empty() || !file_exists_u8(iso)) {
             if (!asked)
+#ifdef GR3_JP_ZH
+                platform::message(cfg.disc == 2 ? L"请选择已适配的《格兰蒂亚 III》日版汉化第二张光盘镜像。" : L"请选择已适配的《格兰蒂亚 III》日版汉化第一张光盘镜像。");
+#else
                 platform::message(cfg.disc == 2 ? platform::tr(L"Für Disc 2 braucht Grandia III das Abbild (ISO) deiner Disc 2 von Grandia III (USA). Bitte im nächsten Fenster auswählen.")
                                                : platform::tr(L"Grandia III braucht ein Abbild (ISO) deiner eigenen Disc 1 von Grandia III (USA). Bitte im nächsten Fenster auswählen; es wird nicht verändert oder kopiert."));
+#endif
             asked = true;
             iso = platform::choose_disc_image(cfg.disc);
             if (iso.empty()) return 1;  // cancelled
         }
-        // the right disc: its boot program (SYSTEM.CNF)
-        const char* boot = cfg.disc == 2 ? "\\SLUS_213.45;1" : "\\SLUS_213.34;1";
-        u32 lsn = 0, size = 0;
-        if (cdvd::open_image(iso) && cdvd::find_file(boot, &lsn, &size)) {
+        if (cdvd::open_image(iso) && matches_disc(cfg.disc)) {
             disc_ok = true;
             if (iso != iso_cfg) {
                 iso_cfg = iso;
@@ -385,10 +413,15 @@ int main(int argc, char** argv) {
         }
         cdvd::close_image();
         wchar_t t[256];
+#ifdef GR3_JP_ZH
+        swprintf(t, 256, L"此镜像与当前构建不匹配。请选择已适配的日版汉化第 %d 张光盘。", cfg.disc);
+#else
         swprintf(t, 256, platform::tr(L"Das ist kein Abbild von Grandia III (USA) Disc %d. Bitte das passende auswählen."), cfg.disc);
+#endif
         platform::message(t);
         iso.clear();
     }
+#ifndef GR3_JP_ZH
     // option jp_voices: cutscene voices, battle shouts and the movies' sound from the player's own
     // Japanese disc 1 (the voice archive is the same for both discs; the movies' pictures are identical
     // except the title movie GRM01; the Japanese disc 2 movies are not used)
@@ -430,6 +463,7 @@ int main(int argc, char** argv) {
         }
     }
     if (g_verify_redirects_flag) return cdvd::verify_redirects() ? 1 : 0;
+#endif
     mem::init();
     subs::init();
     platform::apply_patches();

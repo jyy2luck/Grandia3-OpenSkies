@@ -29,6 +29,9 @@ u32 g_stz_lsn = 0, g_stz_sectors = 0;
 std::vector<Entry> g_entries;             // sorted by sector
 std::map<u16, u32> g_rate;                // sample rate per track (from its header)
 std::map<u16, std::vector<Line>> g_lines;
+#ifdef GR3_JP_ZH
+std::map<int, std::vector<Line>> g_chinese_scenes;
+#endif
 std::mutex g_mu;
 Region g_regions[16];
 int g_next_region = 0;
@@ -64,7 +67,8 @@ std::wstring widen(const std::string& s) {
 bool text_coverage(const std::string& text, int fs, int max_w, int m, std::vector<u8>& t, int& W, int& H) {
     std::wstring wt = widen(text);
     HDC dc = CreateCompatibleDC(nullptr);
-    HFONT f = CreateFontW(-fs, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    const wchar_t* face = platform::config().language == "zh" ? L"Microsoft YaHei UI" : L"Segoe UI";
+    HFONT f = CreateFontW(-fs, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, face);
     HGDIOBJ oldf = SelectObject(dc, f);
     RECT r{0, 0, max_w, 0};
     DrawTextW(dc, wt.c_str(), -1, &r, DT_CENTER | DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
@@ -108,6 +112,31 @@ using platform::text_coverage;
 #endif
 
 void load_lines(const std::string& lang) {
+#ifdef GR3_JP_ZH
+    bool chinese = lang == "zh";
+    if (chinese) {
+        FILE* f = fopen((exe_dir() + "\\lang\\payload_subs.tsv").c_str(), "rb");
+        if (!f) return;
+        char buf[4096];
+        int n = 0;
+        while (fgets(buf, sizeof buf, f)) {
+            int scene;
+            unsigned start, end;
+            int text_at = 0;
+            if (sscanf(buf, "%d\t%u\t%u\t%n", &scene, &start, &end, &text_at) != 3 ||
+                scene < 0 || start >= end || !text_at) continue;
+            std::string text = buf + text_at;
+            text.erase(text.find_last_not_of("\r\n") + 1);
+            if (text.empty()) continue;
+            for (size_t k; (k = text.find("\\n")) != std::string::npos;) text.replace(k, 2, "\n");
+            g_chinese_scenes[scene].push_back({(float)start, (float)end, std::move(text)});
+            n++;
+        }
+        fclose(f);
+        log_write(LOG_MAIN, "Chinese subtitles: %d lines for %zu scenes", n, g_chinese_scenes.size());
+        return;
+    }
+#endif
     FILE* f = fopen((exe_dir() + "\\lang\\sub_" + lang + ".tsv").c_str(), "rb");
     if (!f && lang != "en") f = fopen((exe_dir() + "\\lang\\sub_en.tsv").c_str(), "rb");
     if (!f) return;
@@ -237,11 +266,24 @@ bool pixels(int pic_w, int pic_h, std::vector<u32>& out, int& w, int& h, u64& ve
     static int bw = 0, bh = 0, for_w = 0, for_h = 0;
     static const Line* drawn = nullptr;
     static u64 serial = 0;
-    if (g_lines.empty()) return false;
     // the voice that streams a track with subtitles decides
     const Line* line = nullptr;
     u16 tag = 0;
+#ifdef GR3_JP_ZH
+    if (!g_chinese_scenes.empty()) {
+        // Scene number and elapsed milliseconds maintained by the Chinese patch on the disc.
+        auto scene = g_chinese_scenes.find((int)mem::rd32(0x1E91D4));
+        if (scene != g_chinese_scenes.end()) {
+            float elapsed = (float)mem::rd32(0x1E91C8);
+            for (const Line& l : scene->second)
+                if (elapsed >= l.start && elapsed < l.end) { line = &l; break; }
+        }
+        if (line != g_cur_line && line) log_write(LOG_MAIN, "Chinese subtitle: %s", line->text.c_str());
+        g_cur_line = line;
+    } else
+#endif
     {
+        if (g_lines.empty()) return false;
         std::lock_guard<std::mutex> lk(g_mu);
         static int diag = 0;
         if (g_log_enabled[LOG_SPU] && ++diag % 120 == 0)   // --log=spu: what the playing voices read

@@ -1,6 +1,6 @@
 """Build script: writes build.ninja and runs ninja.
 
-Usage: python build.py [--debug] [--out=NAME] [--gen-only] [target]
+Usage: python build.py [--debug] [--jp-zh] [--out=NAME] [--gen-only] [target]
 """
 import glob
 import os
@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-TC = os.path.join(ROOT, 'toolchain', 'llvm-mingw-20261006-ucrt-x86_64', 'bin')
+TC = os.environ.get('G3_TOOLCHAIN', os.path.join(ROOT, 'toolchain', 'llvm-mingw-20261006-ucrt-x86_64', 'bin'))
 NINJA = os.path.join(ROOT, 'toolchain', 'ninja', 'ninja.exe')
 
 
@@ -18,19 +18,25 @@ def p(path):
 
 def main():
     debug = '--debug' in sys.argv
+    jp_zh = '--jp-zh' in sys.argv
     # --out=NAME builds into build/NAME with its own ninja file, so several builds can run concurrently
     out = next((a[6:] for a in sys.argv if a.startswith('--out=')), 'debug' if debug else 'release')
+    if jp_zh:
+        out = 'jp-zh-' + out
     bdir = f'build/{out}'
+    generated = 'generated/jp-zh' if jp_zh else 'generated'
     opt = '-O1 -g' if debug else '-O2'
     if '--symbols' in sys.argv and not debug:
         opt += ' -g'  # optimized build with debug info, for line-level profiling (tools/perfmap.py --lines)
-    common = f'{opt} -msse4.1 -mpopcnt -fwrapv -fno-strict-aliasing -ffp-contract=off -Iruntime/include -Igenerated'
-    gen_flags = common + ' -w -Igenerated/main'
+    common = f'{opt} -msse4.1 -mpopcnt -fwrapv -fno-strict-aliasing -ffp-contract=off -Iruntime/include -I{generated}'
+    gen_flags = common + f' -w -I{generated}/main'
     if debug:
         gen_flags += ' -DEE_TRACE_FUNCS'
     cxx_flags = common + ' -std=c++20 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNOMINMAX -Wall -Wno-unused-variable -Wno-unused-function -Wno-unused-but-set-global -Wno-unused-but-set-variable -Iruntime/src'
     if debug:
         cxx_flags += ' -DGR3_DEBUG=1'
+    if jp_zh:
+        cxx_flags += ' -DGR3_JP_ZH=1'
     ldflags = ('-static -mwindows' if not debug else '-static') + f' -Wl,-Map={bdir}/Grandia3.map'
     libs = '-ld3d11 -ldxgi -ld3dcompiler -lxinput1_4 -lole32 -lwinmm -luser32 -lgdi32 -lshell32 -lavrt -lksuser -luuid -lcomctl32 -lwindowscodecs -lcomdlg32 -lwinhttp -lbcrypt -ldwmapi'
     lines = [
@@ -60,28 +66,32 @@ def main():
         '  command = ' + os.path.join(TC, 'windres.exe') + ' --include-dir runtime/res -O coff $in -o $out',
         '  description = RC $in',
         'rule ar',
-        '  command = ' + os.path.join(TC, 'llvm-ar.exe') + ' rcs $out @$out.rsp',
+        '  command = ' + os.path.join(TC, 'llvm-ar.exe' if os.path.isfile(os.path.join(TC, 'llvm-ar.exe')) else 'ar.exe') + ' rcs $out @$out.rsp',
         '  rspfile = $out.rsp',
         '  rspfile_content = $in',
         '  description = AR $out',
     ]
     objs_gen = []
-    files_txt = os.path.join(ROOT, 'generated', 'files.txt')
+    files_txt = os.path.join(ROOT, generated, 'files.txt')
+    if jp_zh and not os.path.isfile(files_txt):
+        sys.exit('Generate the JP-ZH disc code with tools/prepare_jp_zh.py first.')
     if os.path.exists(files_txt):
         for f in open(files_txt).read().split():
-            src = 'generated/' + f
+            src = generated + '/' + f
             obj = f'{bdir}/gen/' + f.replace('.c', '.o')
             lines.append(f'build {obj}: cc {src}')
             objs_gen.append(obj)
     import glob as _g
-    for src in sorted(_g.glob(os.path.join(ROOT, 'generated', 'iop', '*.c'))):
+    for src in sorted(_g.glob(os.path.join(ROOT, generated, 'iop', '*.c'))):
         rel = p(src)
-        obj = f'{bdir}/gen/' + rel[len('generated/'):].replace('.c', '.o')
+        obj = f'{bdir}/gen/' + rel[len(generated) + 1:].replace('.c', '.o')
         lines.append(f'build {obj}: cc {rel}')
         objs_gen.append(obj)
     objs_rt = []
     for src in sorted(glob.glob(os.path.join(ROOT, 'runtime', 'src', '**', '*.cpp'), recursive=True)):
         rel = p(src)
+        if jp_zh and rel.rsplit('/', 1)[-1] in ('msg_window.cpp', 'reward_hooks.cpp', 'updater.cpp'):
+            continue
         obj = f'{bdir}/rt/' + rel[len('runtime/src/'):].replace('.cpp', '.o')
         lines.append(f'build {obj}: cxx {rel}')
         objs_rt.append(obj)
@@ -92,7 +102,7 @@ def main():
         objs_rt.append(obj)
     # translated VU microprograms register themselves via static initializers: link them directly
     # (objects in a static library would be dropped as unreferenced)
-    for src in sorted(glob.glob(os.path.join(ROOT, 'generated', 'vu', '*.cpp'))):
+    for src in sorted(glob.glob(os.path.join(ROOT, generated, 'vu', '*.cpp'))):
         rel = p(src)
         obj = f'{bdir}/gen/vu/' + os.path.basename(rel).replace('.cpp', '.o')
         lines.append(f'build {obj}: cxx {rel}')

@@ -129,13 +129,16 @@ void build_items() {
                        [&c](int dir) { c.sharpen = clampi(c.sharpen + (dir ? dir : 1) * 10, 0, 100); }});
     g_items.push_back({L"HD-Texturen", [&c] { return onoff(c.hd_textures); }, drawn(c.hd_textures)});
     g_items.push_back({L"Scharfe Schrift", [&c] { return onoff(c.sharp_text); }, drawn(c.sharp_text)});
+#ifndef GR3_JP_ZH
     g_items.push_back({L"Kinobalken entfernen (experimentell)", [&c] { return onoff(c.remove_letterbox); },
                        drawn(c.remove_letterbox, [&c] { g_ee_patch[1] = g_ee_patch[2] = c.remove_letterbox; })});
+#endif
     g_items.push_back({L"60 fps (experimentell)", [&c] { return onoff(c.fps60); },
                        toggle(c.fps60, [&c] { kernel::g_force60 = c.fps60; })});
     g_items.push_back({L"60 fps auch in Kämpfen (experimentell)", [&c] { return onoff(c.fps60_battle); }, toggle(c.fps60_battle)});
     g_items.push_back({L"VSync", [&c] { return onoff(c.vsync); }, toggle(c.vsync)});
     g_items.push_back({L"Bildrate anzeigen", [&c] { return onoff(c.show_fps); }, toggle(c.show_fps)});
+#ifndef GR3_JP_ZH
     g_items.push_back({nullptr, [] { return std::wstring(L"Spielablauf"); }, nullptr, true});
     g_items.push_back({L"Zwischensequenzen mit START überspringen", [&c] { return onoff(c.cutscene_skip); }, toggle(c.cutscene_skip)});
     g_items.push_back({L"Filme mit START überspringen", [&c] { return onoff(c.movie_skip); },
@@ -145,6 +148,7 @@ void build_items() {
                        [&c](int dir) { c.exp_mult = (c.exp_mult - 1 + (dir < 0 ? 3 : 1)) % 4 + 1; }});
     g_items.push_back({L"Gold aus Kämpfen", [&c] { return L"x" + std::to_wstring(c.gold_mult); },
                        [&c](int dir) { c.gold_mult = (c.gold_mult - 1 + (dir < 0 ? 3 : 1)) % 4 + 1; }});
+#endif
     g_items.push_back({nullptr, [] { return std::wstring(L"Sprache und Text"); }, nullptr, true});
     g_items.push_back({L"Sprache (Language)", [&c] { return language_name(c.language); }, [&c](int dir) {
                            std::vector<std::string> l = languages();
@@ -155,6 +159,7 @@ void build_items() {
                            g_note = L"Die Spieltexte wechseln beim nächsten Start.";
                        }});
     g_items.push_back({L"Untertitel in Zwischensequenzen", [&c] { return onoff(c.subtitles); }, toggle(c.subtitles)});
+#ifndef GR3_JP_ZH
     g_items.push_back({L"Undub: japanische Stimmen (ab Neustart)", [&c] { return onoff(c.jp_voices); }, toggle(c.jp_voices)});
     g_items.push_back({L"Große Dialogfenster", [&c] {
                            bool wanted = c.big_text == 1 || (c.big_text < 0 && is_steam_deck());
@@ -169,6 +174,7 @@ void build_items() {
                            c.big_text = ORDER[(i + (dir < 0 ? 2 : 1)) % 3];
                            kernel::g_preview_vblanks = 8;
                        }});
+#endif
     g_items.push_back({nullptr, [] { return std::wstring(L"Audio"); }, nullptr, true});
     g_items.push_back({L"Lautstärke gesamt", [&c] { return std::to_wstring(c.volume) + L" %"; }, pct(c.volume, 5)});
     g_items.push_back({L"Musik", [&c] { return std::to_wstring(c.vol_music) + L" %"; }, pct(c.vol_music, 5)});
@@ -176,8 +182,10 @@ void build_items() {
     g_items.push_back({L"Effekte", [&c] { return std::to_wstring(c.vol_sfx) + L" %"; }, pct(c.vol_sfx, 5)});
     g_items.push_back({L"Videos", [&c] { return std::to_wstring(c.vol_movie) + L" %"; }, pct(c.vol_movie, 5)});
     g_items.push_back({nullptr, [] { return std::wstring(L"Steuerung"); }, nullptr, true});
+#ifndef GR3_JP_ZH
     g_items.push_back({L"Kamera-Drehtempo", [&c] { return std::to_wstring(clampi(c.cam_speed, 100, 300)) + L" %"; },
                        [&c](int dir) { c.cam_speed = clampi(c.cam_speed, 100, 300) + (dir < 0 ? -25 : 25); if (c.cam_speed > 300) c.cam_speed = 100; if (c.cam_speed < 100) c.cam_speed = 300; }});
+#endif
     g_items.push_back({L"Kamera umkehren (rechter Stick links/rechts)", [&c] { return onoff(c.camera_invert_x); }, toggle(c.camera_invert_x)});
     g_items.push_back({L"Vibration", [&c] { return onoff(c.vibration); }, toggle(c.vibration, [] { set_vibration(0, 0); })});
     g_items.push_back({L"Tasten-/Controllerbelegung …", [] { return std::wstring(L"öffnen"); }, [](int dir) {
@@ -186,8 +194,10 @@ void build_items() {
                            open_settings(main_hwnd());
                        }});
     g_items.push_back({nullptr, [] { return std::wstring(L"System"); }, nullptr, true});
+#ifndef GR3_JP_ZH
     g_items.push_back({L"Beim Start nach Updates suchen", [&c] { return onoff(c.update_check == 1); },
                        [&c](int) { c.update_check = c.update_check == 1 ? 0 : 1; }});
+#endif
     g_items.push_back({L"PS2-Spielstand importieren …", [] { return std::wstring(L"öffnen"); }, [](int dir) {
                            if (dir != 0) return;
                            std::wstring m = import_ps2_save_dialog(main_hwnd());
@@ -518,7 +528,7 @@ void render_locked() {
     HDC dc = CreateCompatibleDC(nullptr);
     HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
     HGDIOBJ oldbm = SelectObject(dc, bm);
-    const wchar_t* FACE = L"Bahnschrift";  // close to the game's condensed menu font (Windows 10+)
+    const wchar_t* FACE = config().language == "zh" ? L"Microsoft YaHei UI" : L"Bahnschrift";
     HFONT ftitle = CreateFontW(-S(32), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, FACE);
     HFONT ftab = CreateFontW(-S(23), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, FACE);
     HFONT frow = CreateFontW(-S(26), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, FACE);

@@ -1,5 +1,6 @@
 // EE kernel HLE: threads (as Win32 fibers), semaphores, interrupts, alarms, syscalls.
 #include "kernel.h"
+#include "../game_disc.h"
 namespace texthook { void font_tick(); }
 #include "../memory.h"
 #include "../hw/hw.h"
@@ -298,12 +299,14 @@ static bool battle_loaded() {
 // byte 0x2F64D8 is not 0 (check at 0x285ABC; the game sets it once at field start from SYSTEM.INI
 // [FIELD] Encount, default 1, and never changes it). Story battles do not go through it. Written
 // only while FIELD.BIN is in memory (its header "MWo3" at the load address 0x21ED80).
+#ifndef GR3_JP_ZH
 static void field_options() {
     u32 load;
     memcpy(&load, &mem::ram[0x21ED88], 4);
     if (memcmp(&mem::ram[0x21ED80], "MWo3", 4) != 0 || load != 0x21ED80) return;
     mem::ram[0x2F64D8] = platform::config().contact_battles ? 1 : 0;
 }
+#endif
 
 // Automatic savestate (option autosave_state): five seconds of game time after the game read a map
 // file, at a moment a savestate is allowed (no movie, no cutscene skip, no other request), quietly
@@ -408,6 +411,9 @@ EEFunc lookup_func(u32 addr) {
 static void init_dispatch() {
     for (unsigned i = 0; i < g_ee_module_count; i++) {
         const EEModuleInfo* mi = &g_ee_modules[i];
+#ifdef GR3_JP_ZH
+        if (strncmp(mi->name, "main_payload", 12) == 0 && mi->name[12] != '0' + platform::config().disc) continue;
+#endif
         ModIndex m;
         m.info = mi;
         u32 sz = 0;
@@ -856,7 +862,9 @@ static void update_time() {
         if (g_preview_vblanks.load(std::memory_order_relaxed) > 0) g_preview_vblanks.fetch_sub(1);
         gs::on_vblank_start();
         frame_rate_option();
+#ifndef GR3_JP_ZH
         field_options();
+#endif
         autosave_tick();
         ::texthook::font_tick();
         raise_intc(INTC_VBLANK_S);
@@ -1313,7 +1321,7 @@ void ee_syscall_impl(EEContext* c, int num) {
         t->gp = gp;
         // fill argument block: argc, argv[...], strings
         if (args) {
-            const char* path = "cdrom0:\\SLUS_213.34;1";
+            const char* path = game_boot_path(platform::config().disc);
             u32 strp = args + 4 + 16 * 4;
             mem::wr32(args, 1);
             mem::wr32(args + 4, strp);

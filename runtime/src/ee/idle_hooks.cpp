@@ -38,9 +38,15 @@ extern "C" void hook_wait_vsync(EEContext* c) {
 // it (seconds timers, the main module's fades) and keep the real rate.
 extern "C" void ee_001AD3D0(EEContext* c);
 extern "C" void hook_frame_rate_float(EEContext* c) {
+#ifdef GR3_JP_ZH
+    static const u32 MOVE_SITES[] = {0x220924, 0x2209C4, 0x221214, 0x2212B4, 0x221B04, 0x221BA4, 0x222290, 0x2227CC, 0x22286C,
+                                     0x23B33C, 0x23E554, 0x26A4B4, 0x282CE4, 0x282D84, 0x283470, 0x2839AC, 0x283A4C, 0x295B60,
+                                     0x2D64C8};
+#else
     static const u32 MOVE_SITES[] = {0x220924, 0x2209C4, 0x221214, 0x2212B4, 0x221B04, 0x221BA4, 0x222290, 0x2227CC, 0x22286C,
                                      0x23B12C, 0x23E344, 0x26A544, 0x282D74, 0x282E14, 0x283500, 0x283A3C, 0x283ADC, 0x295C10,
                                      0x2D7030};
+#endif
     ee_001AD3D0(c);
     int r = kernel::native_frame_rate();
     if (!r) return;

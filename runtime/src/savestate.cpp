@@ -173,6 +173,9 @@ static std::string layout_signature() {
     Stream s(nullptr);
     for (const Section& sec : SECTIONS) sec.fn(s);
     std::string sig;
+#ifdef GR3_JP_ZH
+    sig = "JP-ZH;";
+#endif
     for (auto& kv : s.layout()) sig += kv.first + "=" + std::to_string(kv.second) + ";";
     return sig;
 }
