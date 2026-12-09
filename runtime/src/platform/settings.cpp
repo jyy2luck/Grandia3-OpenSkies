@@ -247,8 +247,8 @@ static void label(int x, int y, int w, const wchar_t* t) { mk(WC_STATICW, t, 0, 
 static void build_controls() {
     const Config& c = g_edit;
     mk(WC_BUTTONW, tr(L"Grafik"), BS_GROUPBOX, 12, 8, 330, 430, -1);
-    label(24, 36, 120, L"Renderer:");
-    g_renderer = combo(150, 34, 180, ID_RENDERER, {tr(L"GPU (hohe Auflösung)"), L"Software"}, c.renderer ? 0 : 1);
+    label(24, 36, 120, tr(L"Renderer:"));
+    g_renderer = combo(150, 34, 180, ID_RENDERER, {tr(L"GPU (hohe Auflösung)"), tr(L"Software")}, c.renderer ? 0 : 1);
     label(24, 68, 120, tr(L"Interne Auflösung:"));
     int sc = c.internal_scale >= 8 ? 7 : c.internal_scale;
     g_scale = combo(150, 66, 180, ID_SCALE,
@@ -275,9 +275,9 @@ static void build_controls() {
     update_sharp_label();
     mk(WC_STATICW, tr(L"Renderer/Auflösung gelten ab nächstem Start."), 0, 24, 408, 310, 20, -1);
 
-    mk(WC_BUTTONW, L"Audio / Disc", BS_GROUPBOX, 12, 444, 330, 216, -1);
-    label(24, 626, 90, L"Disc:");
-    g_disc = combo(110, 624, 220, ID_DISC, {L"Disc 1", tr(L"Disc 2 (Neustart)")}, c.disc == 2 ? 1 : 0);
+    mk(WC_BUTTONW, tr(L"Audio / Disc"), BS_GROUPBOX, 12, 444, 330, 216, -1);
+    label(24, 626, 90, tr(L"Disc:"));
+    g_disc = combo(110, 624, 220, ID_DISC, {tr(L"Disc 1"), tr(L"Disc 2 (Neustart)")}, c.disc == 2 ? 1 : 0);
     {
         static const wchar_t* NAMES[4] = {L"Musik:", L"Sprache:", L"Effekte:", L"Videos:"};
         const int vals[4] = {c.vol_music, c.vol_voice, c.vol_sfx, c.vol_movie};
@@ -310,7 +310,7 @@ static void build_controls() {
     col.pszText = (LPWSTR)tr(L"Tastatur");
     col.cx = S(130);
     ListView_InsertColumn(g_list, 1, &col);
-    col.pszText = (LPWSTR)L"Controller";
+    col.pszText = (LPWSTR)tr(L"Controller");
     col.cx = S(150);
     ListView_InsertColumn(g_list, 2, &col);
     fill_list();
@@ -399,7 +399,8 @@ void open_settings(HWND parent) {
     g_dpi = (int)GetDpiForWindow(parent);
     if (g_dpi < 96) g_dpi = 96;
     if (g_font) DeleteObject(g_font);
-    g_font = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+    const wchar_t* face = g_edit.language == "zh" ? L"Microsoft YaHei UI" : L"Segoe UI";
+    g_font = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face);
     RECT r{0, 0, S(886), S(672)};  // the audio/disc group ends at 660
     DWORD style = WS_CAPTION | WS_SYSMENU | WS_POPUP;
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, (UINT)g_dpi);

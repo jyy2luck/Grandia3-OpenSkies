@@ -81,7 +81,7 @@ static std::string exe_dir() {
     return s.substr(0, s.find_last_of("\\/"));
 }
 std::string slot_path(int slot) { return exe_dir() + "\\savestates\\slot" + std::to_string(slot) + ".g3s"; }
-std::wstring slot_label(int slot) { return slot == AUTO_SLOT ? std::wstring(L"Auto") : std::to_wstring(slot); }
+std::wstring slot_label(int slot) { return slot == AUTO_SLOT ? std::wstring(platform::tr(L"Auto")) : std::to_wstring(slot); }
 
 static bool read_header(FILE* f, Header& h) {
     return fread(&h, sizeof(h), 1, f) == 1 && memcmp(h.magic, MAGIC, 8) == 0;
@@ -128,7 +128,7 @@ bool request_auto_save() {
 }
 void request_load(int slot) {
     if (!slot_exists(slot)) {
-        platform::show_notice(L"Slot " + slot_label(slot) + platform::tr(L" ist leer"), L"", 2.0);
+        platform::show_notice(platform::tr(L"Slot ") + slot_label(slot) + platform::tr(L" ist leer"), L"", 2.0);
         return;
     }
     g_load_slot = slot;
@@ -382,7 +382,7 @@ void do_load() {
     kernel::after_state_load();
     iop::kern::after_state_load();
     log_write(LOG_MAIN, "savestate: slot %d loaded (emulated time %.1f s, %.0f ms)", slot, h.emu_time, (host_time_sec() - t0) * 1000);
-    platform::show_notice(L"Slot " + slot_label(slot) + platform::tr(L" geladen"), L"", 2.0);
+    platform::show_notice(platform::tr(L"Slot ") + slot_label(slot) + platform::tr(L" geladen"), L"", 2.0);
 }
 
 }  // namespace ss

@@ -594,7 +594,8 @@ void render_locked() {
         std::string when;
         bool exists = ss::slot_exists(slot, &when);
         const Thumb& th = slot_thumb(slot);
-        prev_caption = L"Slot " + ss::slot_label(slot) + (exists ? L"  ·  " + std::wstring(when.begin(), when.end()) : std::wstring(platform::tr(L"  (leer)")));
+        prev_caption = platform::tr(L"Slot ") + ss::slot_label(slot) +
+                       (exists ? L"  ·  " + std::wstring(when.begin(), when.end()) : std::wstring(platform::tr(L"  (leer)")));
         rr_solid(cv, (float)px0 - 4 * fs, (float)top - 4 * fs, (float)pw + 8 * fs, (float)ph + 8 * fs, 6 * fs, 0x3C3A26, 0.95f);
         rr_solid(cv, (float)px0 - 2 * fs, (float)top - 2 * fs, (float)pw + 4 * fs, (float)ph + 4 * fs, 5 * fs, 0xB4AE72, 0.95f);
         if (exists && th.w > 0) {
