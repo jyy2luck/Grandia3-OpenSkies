@@ -26,6 +26,7 @@
   },
   "extra_entries": {
     "main": ["1ce7b0", "1ce958"],
+    "field": ["29f418"],
     "battle": ["2f6180"],
     "main_payload1": ["1e7a10", "1e7c04", "1e7dc8", "1e7f30", "1e8034", "1e8084",
                       "1e8c00", "1e8c4c", "1e8c78", "1e8ca0", "1e8cbc", "1e8ce8",

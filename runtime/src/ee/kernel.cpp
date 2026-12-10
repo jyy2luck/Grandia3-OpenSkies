@@ -375,9 +375,24 @@ static EEFunc lookup_stale(u32 addr) {
     return nullptr;
 }
 
+#ifdef GR3_JP_ZH
+static u32 redirect_field_callback(u32 addr) {
+    // The translation replaces the callback prologue with a jump and a nop.
+    if (addr == 0x0029F410) {
+        const u32 target = platform::config().disc == 2 ? 0x001E8DA8 : 0x001E8E78;
+        if (mem::rd32(addr) == (0x08000000u | (target >> 2)) && mem::rd32(addr + 4) == 0)
+            return target;
+    }
+    return addr;
+}
+#endif
+
 EEFunc lookup_func(u32 addr) {
     addr &= 0x1FFFFFFF;
     if (g_dispatch_log) g_dhist[addr]++;
+#ifdef GR3_JP_ZH
+    addr = redirect_field_callback(addr);
+#endif
     if (addr >= g_main_base && addr < g_main_end) {
         EEFunc f = g_main_flat[(addr - g_main_base) >> 2];
         if (f) return f;
@@ -1518,6 +1533,9 @@ namespace kernel {
 // function whose code continues at pc: a body containing pc (at_start: pc is a function start,
 // i.e. the fallthrough of the previous function)
 static const EEFuncEntry* find_resume_func(u32 pc, bool* at_start) {
+#ifdef GR3_JP_ZH
+    pc = redirect_field_callback(pc);
+#endif
     auto search = [&](const ModIndex& m) -> const EEFuncEntry* {
         if (pc < m.info->base || pc > m.info->code_end) return nullptr;
         auto it = std::upper_bound(m.sorted.begin(), m.sorted.end(), pc,
